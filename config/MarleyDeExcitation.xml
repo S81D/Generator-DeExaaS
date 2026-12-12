@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+
+<!--
+Configuration for the de-excitation of the INCL++ remnant with MARLEY (genie::MarleyDeExcitation)
+
+It takes the place of genie::NuclearDeExciter, right after genie::HadronTransporter in an event
+generation thread. Every remnant goes to MARLEY; strange remnants, which MARLEY cannot take, are left
+as the cascade left them.
+
+Configurable Parameters:
+.............................................................................................................
+Name                          Type    Optional   Comment                                           Default
+MarleyAlg                     alg     no         genie::MarleyInterface
+.............................................................................................................
+-->
+
+<alg_conf>
+
+  <param_set name="Default">
+     <param type="alg"  name="MarleyAlg"> genie::MarleyInterface/DeExcitationOnly </param>
+  </param_set>
+
+</alg_conf>
