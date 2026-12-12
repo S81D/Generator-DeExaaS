@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+
+<!--
+Configuration for genie::MarleyInterface, which owns the marley::Generator used by
+genie::MarleyDeExcitation. MARLEY is seeded from the GENIE seed.
+
+Configurable Parameters:
+.............................................................................................................
+Name                          Type    Optional   Comment                                           Default
+ConfigFileName                string  no         MARLEY job configuration, in $GENIE/data/evgen/marley/
+.............................................................................................................
+MARLEY finds its nuclear data (structure, mass and optical-model files) through the
+MARLEY_SEARCH_PATH environment variable.
+-->
+
+<alg_conf>
+
+  <!-- For MarleyDeExcitation: MARLEY generates no primary interaction here, so
+       "reactions" and "source" are null (MARLEY skips that setup). -->
+  <param_set name="DeExcitationOnly">
+     <param type="string" name="ConfigFileName"> deexcitation_only.js </param>
+  </param_set>
+
+</alg_conf>

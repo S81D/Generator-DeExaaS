@@ -38,7 +38,8 @@ typedef enum EGHepStatus {
    kIStFinalStateNuclearRemnant   = 15,   /* low energy nuclear fragments entering the record collectively as a 'hadronic blob' pseudo-particle */
    kIStNucleonClusterTarget       = 16,    // for composite nucleons before phase space decay
    kIStPreDeExNuclearRemnant      = 17,   /* nuclear fragments before de-excitation */
-   kIStSpectator                  = 18         /* the spectator particle in FSI collision */
+   kIStSpectator                  = 18,        /* the spectator particle in FSI collision */
+   kIStIntermediateDeExNuclearRemnant = 21     /* nucleus at an intermediate de-excitation stage (MARLEY; same code as in DeExaaS) */
 }
 GHepStatus_t;
 
@@ -88,6 +89,9 @@ class GHepStatus {
            break;
      case kIStSpectator:
            return "[spectator nucleon]";
+           break;
+     case kIStIntermediateDeExNuclearRemnant:
+           return "[intermediate de-excitation nuclear remnant]";
            break;
      default:  break;
      }
