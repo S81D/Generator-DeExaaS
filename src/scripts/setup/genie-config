@@ -62,6 +62,9 @@ if test "$GOPT_ENABLE_DARK_NEUTRINO" = "YES"; then
   phys_libs="$phys_libs -lGPhDNuXS -lGPhDNuEG"
   features="$features dark-neutrino"
 fi
+if test "$GOPT_ENABLE_MARLEY" = "YES"; then
+  phys_libs="$phys_libs -lGPhMARLEY"
+fi
 if test "$GOPT_ENABLE_EVTLIB" = "YES"; then
   phys_libs="$phys_libs -lGTlEvtLib"
   features="$features event-library"
@@ -94,6 +97,9 @@ if test "$GOPT_ENABLE_PYTHIA8" = "YES"; then
 fi
 if test "$GOPT_ENABLE_INCL" = "YES"; then
   features="$features incl"
+fi
+if test "$GOPT_ENABLE_MARLEY" = "YES"; then
+  features="$features marley"
 fi
 if test "$GOPT_ENABLE_GEANT4_INTERFACE" = "YES"; then
   features="$features geant4"

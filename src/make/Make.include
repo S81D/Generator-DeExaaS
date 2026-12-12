@@ -198,6 +198,26 @@ INCLXXDEEX_LIBRARIES := $(shell $(GOPT_WITH_INCL_DEEX)/bin/inclxx-deex-config --
 endif
 
 #-------------------------------------------------------------------
+#                             MARLEY
+#-------------------------------------------------------------------
+
+MARLEY_LIBRARIES =
+MARLEY_INCLUDES  =
+MARLEY_FLAGS     =
+
+ifeq ($(strip $(GOPT_ENABLE_MARLEY)),YES)
+
+# MARLEY de-excites the INCL++ remnant (Physics/MARLEY, genie::MarleyDeExcitation).
+# marley-config gives MARLEY's own flags plus those of HepMC3, which MARLEY's headers include:
+# GENIE itself has no HepMC3 interface here, so HepMC3 comes only through MARLEY.
+MARLEY_CONFIG    := $(GOPT_WITH_MARLEY_LIB)/../bin/marley-config
+MARLEY_FLAGS     := $(shell $(MARLEY_CONFIG) --cflags )
+MARLEY_INCLUDES  := -I$(GOPT_WITH_MARLEY_INC) $(filter -I%,$(MARLEY_FLAGS))
+MARLEY_LIBRARIES := $(shell $(MARLEY_CONFIG) --libs )
+
+endif
+
+#-------------------------------------------------------------------
 #                             geant4
 #-------------------------------------------------------------------
 

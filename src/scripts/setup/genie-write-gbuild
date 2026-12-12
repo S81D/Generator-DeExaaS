@@ -128,6 +128,13 @@ if(@nret>0)
       { print GBLD   "#define __GENIE_INCL_ENABLED__\n"; }
 else  { print GBLD "//#define __GENIE_INCL_ENABLED__\n"; }
 
+# MARLEY enabled? (de-excitation of the INCL++ remnant)
+#
+@nret = `grep 'GOPT_ENABLE_MARLEY=YES' $GCONF_FILE`;
+if(@nret>0)
+      { print GBLD   "#define __GENIE_MARLEY_ENABLED__\n"; }
+else  { print GBLD "//#define __GENIE_MARLEY_ENABLED__\n"; }
+
 # Geant4 enabled?
 #
 @nret = `grep 'GOPT_ENABLE_GEANT4_INTERFACE=YES' $GCONF_FILE`;
