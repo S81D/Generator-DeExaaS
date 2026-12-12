@@ -33,6 +33,7 @@ INITIAL_BUILD_TARGETS = print-make-info \
 		   physics-neutrino-scattering-modes \
 		   physics-nucleon-decay \
 		   physics-nnbar-oscillation \
+		   physics-marley \
 		   physics-boosted-dark-matter \
 		   physics-heavy-neutral-lepton \
 		   physics-dark-neutrino \
@@ -143,6 +144,19 @@ ifeq ($(strip $(GOPT_ENABLE_NNBAR_OSCILLATION)),YES)
 else
 	@echo " "
 	@echo "** N-Nbar oscillation library was not enabled. Skipping..."
+endif
+
+
+physics-marley: physics-nuclear-environment FORCE
+	@echo " "
+	@echo "** Building MARLEY de-excitation library..."
+ifeq ($(strip $(GOPT_ENABLE_MARLEY)),YES)
+	cd ${GENIE}/src/Physics/MARLEY && \
+	$(MAKE) && \
+	cd ${GENIE}
+else
+	@echo " "
+	@echo "** MARLEY de-excitation library was not enabled. Skipping..."
 endif
 
 
@@ -435,6 +449,7 @@ endif
 	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/Multinucleon/EventGen
 	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/MuonEnergyLoss
 	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/NNBarOscillation
+	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/MARLEY
 	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/BeamHNL
 	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/NuclearState
 	mkdir ${GENIE_INC_INSTALLATION_PATH}/Physics/NuclearDeExcitation
@@ -505,6 +520,7 @@ copy-install-files: FORCE
 	cd ${GENIE}/src/Physics/Multinucleon/EventGen            &&  $(MAKE) install && \
 	cd ${GENIE}/src/Physics/MuonEnergyLoss                   &&  $(MAKE) install && \
 	cd ${GENIE}/src/Physics/NNBarOscillation                 &&  $(MAKE) install && \
+	cd ${GENIE}/src/Physics/MARLEY                           &&  $(MAKE) install && \
 	cd ${GENIE}/src/Physics/BeamHNL               &&  $(MAKE) install && \
 	cd ${GENIE}/src/Physics/NuclearState                     &&  $(MAKE) install && \
 	cd ${GENIE}/src/Physics/NuclearDeExcitation              &&  $(MAKE) install && \
@@ -568,6 +584,7 @@ purge: FORCE
 	cd ${GENIE}/src/Physics/Multinucleon/EventGen            &&  $(MAKE) purge && \
 	cd ${GENIE}/src/Physics/MuonEnergyLoss                   &&  $(MAKE) purge && \
 	cd ${GENIE}/src/Physics/NNBarOscillation                 &&  $(MAKE) purge && \
+	cd ${GENIE}/src/Physics/MARLEY                           &&  $(MAKE) purge && \
 	cd ${GENIE}/src/Physics/BeamHNL               &&  $(MAKE) purge && \
 	cd ${GENIE}/src/Physics/NuclearState                     &&  $(MAKE) purge && \
 	cd ${GENIE}/src/Physics/NuclearDeExcitation              &&  $(MAKE) purge && \
@@ -632,6 +649,7 @@ clean-files: FORCE
 	cd ${GENIE}/src/Physics/Multinucleon/EventGen            &&  $(MAKE) clean && \
 	cd ${GENIE}/src/Physics/MuonEnergyLoss                   &&  $(MAKE) clean && \
 	cd ${GENIE}/src/Physics/NNBarOscillation                 &&  $(MAKE) clean && \
+	cd ${GENIE}/src/Physics/MARLEY                           &&  $(MAKE) clean && \
 	cd ${GENIE}/src/Physics/BeamHNL               &&  $(MAKE) clean && \
 	cd ${GENIE}/src/Physics/NuclearState                     &&  $(MAKE) clean && \
 	cd ${GENIE}/src/Physics/NuclearDeExcitation              &&  $(MAKE) clean && \
@@ -721,6 +739,7 @@ endif
 	cd ${GENIE}/src/Physics/Multinucleon/EventGen            &&  $(MAKE) distclean && \
 	cd ${GENIE}/src/Physics/MuonEnergyLoss                   &&  $(MAKE) distclean && \
 	cd ${GENIE}/src/Physics/NNBarOscillation                 &&  $(MAKE) distclean && \
+	cd ${GENIE}/src/Physics/MARLEY                           &&  $(MAKE) distclean && \
 	cd ${GENIE}/src/Physics/BeamHNL                          &&  $(MAKE) distclean && \
 	cd ${GENIE}/src/Physics/NuclearState                     &&  $(MAKE) distclean && \
 	cd ${GENIE}/src/Physics/NuclearDeExcitation              &&  $(MAKE) distclean && \

@@ -21,6 +21,7 @@ if(($match = grep(/--help/i, @ARGV)) > 0) {
   print "    pythia8              Use the PYTHIA8 MC generator                                default: enabled  \n";
   print "    rw-2018              Use INTRANUKE 2018 for reweighting instead of 2025          default: enabled  \n";
   print "    incl                 Interface with INCL++ (from Geant4) for nuclear transport   default: disabled \n";
+  print "    marley               Interface with MARLEY (nuclear de-excitation)               default: disabled \n";
   print "    geant4               Interface with Geant4 for nuclear transport                 default: disabled \n";
   print "    lhapdf5              Use the LHAPDF5 parton density function library             default: enabled  \n";
   print "    lhapdf6              Use the LHAPDF6 parton density function library             default: disabled \n";
@@ -60,6 +61,8 @@ if(($match = grep(/--help/i, @ARGV)) > 0) {
   print "    pythia8-inc       PYTHIA8 includes path        needed if you --enable-pythia8      (if unset: checks for a \$PYTHIA8_INC env.var., then tries to auto-detect it) \n";
   print "    pythia8-lib       PYTHIA8 libraries path       needed if you --enable-pythia8      (if unset: checks for a \$PYTHIA8_LIB env.var.. then tries to auto-detect it) \n";
   print "    incl-deex         INCLXXDeEx install prefix    needed if you --enable-incl         (the INCL++ de-excitation codes; has bin/inclxx-deex-config; if unset: checks for a \$INCLXX_DEEX_DIR env.var.) \n";
+  print "    marley-inc        MARLEY includes path         needed if you --enable-marley       (if unset: checks for a \$MARLEY_INC env.var., then tries to auto-detect it) \n";
+  print "    marley-lib        MARLEY library path          needed if you --enable-marley       (if unset: checks for a \$MARLEY_LIB env.var., then tries to auto-detect it) \n";
   print "    geant4-inc        Geant4 includes path         needed if you --enable-geant4       (if unset: checks for a \$GEANT4_INC env.var.. then tries to auto-detect it) \n";
   print "    geant4-lib        Geant4 library path          needed if you --enable-geant4 or --enable-incl (if unset: checks for a \$GEANT4_LIB env.var.. then tries to auto-detect it) \n";
   print "    lhapdf5-inc       LHAPDF5 includes path        needed if you --enable-lhapdf5      (if unset: checks for a \$LHAPDF5_INC env.var., then tries to auto-detect it) \n";
@@ -170,6 +173,7 @@ my $gopt_enable_hnl_validation       = "NO";
 my $gopt_enable_dark_neutrino        = "NO";
 my $gopt_enable_evtlib               = "NO";
 my $gopt_enable_incl                 = "NO";
+my $gopt_enable_marley               = "NO";
 my $gopt_enable_geant4_interface     = "NO";
 my $gopt_enable_masterclass          = "NO";
 my $gopt_enable_test                 = "NO";
@@ -211,6 +215,7 @@ if(($match = grep(/--enable-hnl-validation/i,       @ARGV)) > 0) { $gopt_enable_
 if(($match = grep(/--enable-dark-neutrino/i,        @ARGV)) > 0) { $gopt_enable_dark_neutrino        = "YES"; }
 if(($match = grep(/--enable-event-library/i,        @ARGV)) > 0) { $gopt_enable_evtlib               = "YES"; }
 if(($match = grep(/--enable-incl/i,                 @ARGV)) > 0) { $gopt_enable_incl                 = "YES"; }
+if(($match = grep(/--enable-marley/i,               @ARGV)) > 0) { $gopt_enable_marley               = "YES"; }
 if(($match = grep(/--enable-geant4/i,               @ARGV)) > 0) { $gopt_enable_geant4_interface     = "YES"; }
 if(($match = grep(/--enable-masterclass/i,          @ARGV)) > 0) { $gopt_enable_masterclass          = "YES"; }
 if(($match = grep(/--enable-test/i,                 @ARGV)) > 0) { $gopt_enable_test                 = "YES"; }
@@ -828,6 +833,70 @@ if($gopt_enable_incl eq "YES") {
   }
 }
 
+# ------------------------------------------------
+# MARLEY paths (nuclear de-excitation of the INCL++ remnant; ported from Generator-DeExaaS)
+# ------------------------------------------------
+# If --enable-marley was set then the full paths to the MARLEY libraries and includes must be specified.
+# MARLEY v2.1.0 reports them with `marley-config --libdir` and `marley-config --includedir`.
+#
+my $gopt_with_marley_lib = "";
+my $gopt_with_marley_inc = "";
+if($gopt_enable_marley eq "YES") {
+  if(($match = grep(/--with-marley-lib/i, @ARGV)) > 0) {
+    $options=~m/--with-marley-lib=(\S*)/i;
+    $gopt_with_marley_lib = $1;
+  }
+  if($gopt_with_marley_lib eq "" && defined $ENV{'MARLEY_LIB'}) {
+     $gopt_with_marley_lib = $ENV{'MARLEY_LIB'};
+     print "The \$MARLEY_LIB env var is defined. I will pick that and use --with-marley-lib=$gopt_with_marley_lib\n";
+  }
+  if(! -d $gopt_with_marley_lib && $auto_detect)  {
+    print "Auto-detecting MARLEY library path...\n";
+    $matched = auto_detect("libMARLEY.so");
+    if( $matched=~m/(\S*)\/libMARLEY.so/i ) {
+       $gopt_with_marley_lib = $1;
+    }
+    print "Setting --with-marley-lib=$gopt_with_marley_lib\n";
+  }
+  if(! -e "$gopt_with_marley_lib/libMARLEY.so" && ! -e "$gopt_with_marley_lib/libMARLEY.dylib") {
+     print "*** Error *** You need to specify the path to the MARLEY libraries using --with-marley-lib=/some/path/\n";
+     print "*** Error *** Otherwise, do not --enable-marley\n\n";
+     exit 1;
+  }
+  if(($match = grep(/--with-marley-inc/i, @ARGV)) > 0) {
+    $options=~m/--with-marley-inc=(\S*)/i;
+    $gopt_with_marley_inc = $1;
+  }
+  if($gopt_with_marley_inc eq "" && defined $ENV{'MARLEY_INC'}) {
+     $gopt_with_marley_inc = $ENV{'MARLEY_INC'};
+     print "The \$MARLEY_INC env var is defined. I will pick that and use --with-marley-inc=$gopt_with_marley_inc\n";
+  }
+  if(! -d $gopt_with_marley_inc && $auto_detect)  {
+    print "Auto-detecting the MARLEY include path...\n";
+    $matched = auto_detect("marley_utils.hh","marley/marley_utils.hh");
+    if( $matched=~m/(\S*)\/marley\/marley_utils.hh/i ) {
+       $gopt_with_marley_inc = $1;
+    }
+    print "Setting --with-marley-inc=$gopt_with_marley_inc\n";
+  }
+  if(! -e "$gopt_with_marley_inc/marley/marley_utils.hh") {
+     print "*** Error *** You need to specify the MARLEY includes path using --with-marley-inc=/some/path/\n";
+     print "*** Error *** Otherwise, do not --enable-marley\n\n";
+     exit 1;
+  }
+  # src/make/Make.include takes the compiler and linker flags (MARLEY's and HepMC3's) from the
+  # marley-config of this installation
+  if(! -x "$gopt_with_marley_lib/../bin/marley-config") {
+     print "*** Error *** No $gopt_with_marley_lib/../bin/marley-config: --with-marley-lib must be the lib/ of a MARLEY installation\n\n";
+     exit 1;
+  }
+  # The MARLEY de-excitation step works on the remnant of the INCL++ cascade
+  if($gopt_enable_incl ne "YES") {
+     print "*** Error *** --enable-marley needs --enable-incl (MARLEY de-excites the remnant of the INCL++ cascade)\n\n";
+     exit 1;
+  }
+}
+
 # If --enable-geant4 was set then the full path to the GEANT4 includes must be specified
 #
 my $gopt_with_geant4_inc = "";
@@ -979,6 +1048,9 @@ print MKCONF "GOPT_WITH_LOG4CPP_LIB=$gopt_with_log4cpp_lib\n";
 print MKCONF "GOPT_WITH_INCL_DEEX=$gopt_with_incl_deex\n";
 print MKCONF "GOPT_WITH_GEANT4_INC=$gopt_with_geant4_inc\n";
 print MKCONF "GOPT_WITH_GEANT4_LIB=$gopt_with_geant4_lib\n";
+print MKCONF "GOPT_ENABLE_MARLEY=$gopt_enable_marley\n";
+print MKCONF "GOPT_WITH_MARLEY_INC=$gopt_with_marley_inc\n";
+print MKCONF "GOPT_WITH_MARLEY_LIB=$gopt_with_marley_lib\n";
 print MKCONF "GOPT_WITH_GFORTRAN_LIB=$gopt_with_gfortran_lib\n";
 print MKCONF "GOPT_WITH_G2C_LIB=$gopt_with_g2c_lib\n";
 print MKCONF "GOPT_ENABLE_ASAN=$gopt_enable_asan\n";
