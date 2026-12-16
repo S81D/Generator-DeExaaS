@@ -28,6 +28,8 @@
 
 namespace genie {
 
+class NucDeExcitationTable;
+
 class NucDeExcitationSim : public EventRecordVisitorI {
 
 public :
@@ -54,6 +56,10 @@ private:
   // Configuration flags that enable/disable de-excitations for specific nuclei
   bool fDoCarbon = false;
   bool fDoArgon = false;
+
+  // Optional table-based model for oxygen. If it is not configured, then the
+  // probabilities hard-coded in OxygenTargetSim() are used.
+  const NucDeExcitationTable* fOxygenTable = nullptr;
 };
 
 }      // genie namespace

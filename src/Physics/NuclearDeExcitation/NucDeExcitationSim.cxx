@@ -22,6 +22,7 @@
 #include "Framework/Conventions/Constants.h"
 #include "Framework/Conventions/Controls.h"
 #include "Physics/NuclearDeExcitation/NucDeExcitationSim.h"
+#include "Physics/NuclearDeExcitation/NucDeExcitationTable.h"
 #include "Framework/GHEP/GHepStatus.h"
 #include "Framework/GHEP/GHepRecord.h"
 #include "Framework/GHEP/GHepParticle.h"
@@ -132,6 +133,16 @@ void NucDeExcitationSim::OxygenTargetSim(GHepRecord * evrec) const
 
   GHepParticle * hitnuc = evrec->HitNucleon();
   if(!hitnuc) return;
+
+  // Use the table-based model instead of the probabilities hard-coded below
+  // if one has been configured
+  if ( fOxygenTable ) {
+    if ( !pdg::IsNucleon(hitnuc->Pdg()) ) return;
+    for ( double E : fOxygenTable->SelectGammas(hitnuc->Pdg()) ) {
+      this->AddPhoton( evrec, E, -1. );
+    }
+    return;
+  }
 
   bool p_hole = (hitnuc->Pdg() == kPdgProton);
   double dt   = -1;
@@ -644,4 +655,16 @@ void NucDeExcitationSim::LoadConfig()
 
   // Boolean flag that enables/disables de-excitation handling for argon
   GetParamDef( "DoArgon", fDoArgon, false );
+
+  // Optional table-based model for oxygen
+  fOxygenTable = nullptr;
+  RgAlg oxygen_model;
+  if ( GetParam("OxygenModel", oxygen_model, false) ) {
+    fOxygenTable = dynamic_cast<const NucDeExcitationTable*>(
+      this->SubAlg("OxygenModel") );
+    if ( !fOxygenTable ) {
+      LOG("NucDeEx", pFATAL) << "OxygenModel is not a NucDeExcitationTable";
+      exit(78);
+    }
+  }
 }

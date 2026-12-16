@@ -9,7 +9,11 @@ Configurable Parameters:
 ............................................................................................
 Name                    Type     Optional   Comment                     Default
 ............................................................................................
-
+DoCarbon                bool     Yes        De-excite carbon remnants   false
+DoArgon                 bool     Yes        De-excite argon remnants    false
+OxygenModel             alg      Yes        Table of hole states and    not set: use the values
+                                            decays for oxygen targets   hard-coded in the module
+                                            (NucDeExcitationTable)
 -->
 
   <param_set name="Default"> 
