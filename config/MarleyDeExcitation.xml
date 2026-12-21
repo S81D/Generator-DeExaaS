@@ -26,6 +26,19 @@ SpinRecordFile                string  yes        text file with one line per rem
 .............................................................................................................
 InitialSpin = INCL needs a MARLEY that reads the residue attributes "twoJ" and "parity" (S81D/marley
 ec196fc or later); an older MARLEY ignores them silently.
+
+Parameter sets:
+ Default              fix A: MARLEY samples J^pi from its level density at E*. Used by AR23_20x.
+ INCLSpin             nominal start from INCL++'s spin, used by AR23_20y. INCL++ gives only the size
+                      of the remnant's orbital angular momentum, |L|; it is read as MARLEY reads
+                      angular momentum, J(J+1) = |L|^2, and MARLEY decides the rest: J above its own
+                      states at E* is lowered to them (Levels), the parity is drawn from its level
+                      density, E* comes from the remnant's mass.
+ INCLSpinRounding     INCLSpin with INCL++'s own rounding of |L| (what ABLA++ gets)
+ INCLSpinNoCeiling    INCLSpin without a ceiling
+ INCLSpinRigidSphere  INCLSpin with ABLA++'s rigid-sphere ceiling
+The INCLSpin sets write a spin record, marley_spin_record.txt, in the working directory (one line per
+remnant; GHEP has no field for the spin MARLEY was given). Run one job per directory.
 -->
 
 <alg_conf>
@@ -35,6 +48,40 @@ ec196fc or later); an older MARLEY ignores them silently.
      <param type="string"  name="InitialSpin"> LevelDensity </param>
      <param type="string"  name="SpinMapping"> INCL </param>
      <param type="string"  name="SpinCeiling"> Levels </param>
+  </param_set>
+
+  <param_set name="INCLSpin">
+     <param type="alg"     name="MarleyAlg">      genie::MarleyInterface/DeExcitationOnly </param>
+     <param type="string"  name="InitialSpin">    INCL </param>
+     <param type="string"  name="SpinMapping">    Quantum </param>
+     <param type="string"  name="SpinCeiling">    Levels </param>
+     <param type="string"  name="SpinRecordFile"> marley_spin_record.txt </param>
+  </param_set>
+
+  <!-- Variations of INCLSpin, one choice changed in each -->
+
+  <param_set name="INCLSpinRounding">
+     <param type="alg"     name="MarleyAlg">      genie::MarleyInterface/DeExcitationOnly </param>
+     <param type="string"  name="InitialSpin">    INCL </param>
+     <param type="string"  name="SpinMapping">    INCL </param>
+     <param type="string"  name="SpinCeiling">    Levels </param>
+     <param type="string"  name="SpinRecordFile"> marley_spin_record.txt </param>
+  </param_set>
+
+  <param_set name="INCLSpinNoCeiling">
+     <param type="alg"     name="MarleyAlg">      genie::MarleyInterface/DeExcitationOnly </param>
+     <param type="string"  name="InitialSpin">    INCL </param>
+     <param type="string"  name="SpinMapping">    Quantum </param>
+     <param type="string"  name="SpinCeiling">    None </param>
+     <param type="string"  name="SpinRecordFile"> marley_spin_record.txt </param>
+  </param_set>
+
+  <param_set name="INCLSpinRigidSphere">
+     <param type="alg"     name="MarleyAlg">      genie::MarleyInterface/DeExcitationOnly </param>
+     <param type="string"  name="InitialSpin">    INCL </param>
+     <param type="string"  name="SpinMapping">    Quantum </param>
+     <param type="string"  name="SpinCeiling">    RigidSphere </param>
+     <param type="string"  name="SpinRecordFile"> marley_spin_record.txt </param>
   </param_set>
 
 </alg_conf>
