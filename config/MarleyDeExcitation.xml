@@ -11,13 +11,30 @@ Configurable Parameters:
 .............................................................................................................
 Name                          Type    Optional   Comment                                           Default
 MarleyAlg                     alg     no         genie::MarleyInterface
+InitialSpin                   string  yes        starting J^pi of the remnant: LevelDensity         LevelDensity
+                                                 (MARLEY samples it from its level density at E*)
+                                                 or INCL (INCL++'s spin, with SpinMapping and
+                                                 SpinCeiling; parity from MARLEY's level density)
+SpinMapping                   string  yes        INCL++'s |L| to 2J: INCL (its own JRem rounding,   INCL
+                                                 as ABLA gets it) or Quantum (J(J+1) = |L|^2)
+SpinCeiling                   string  yes        highest J allowed at E*: Levels (a level of that   Levels
+                                                 J at or below E* in MARLEY's discrete levels or
+                                                 level density), RigidSphere (ABLA's rotational
+                                                 energy <= E*) or None
+SpinRecordFile                string  yes        text file with one line per remnant (INCL++'s      (none)
+                                                 spin and E*, what MARLEY was given)
 .............................................................................................................
+InitialSpin = INCL needs a MARLEY that reads the residue attributes "twoJ" and "parity" (S81D/marley
+ec196fc or later); an older MARLEY ignores them silently.
 -->
 
 <alg_conf>
 
   <param_set name="Default">
-     <param type="alg"  name="MarleyAlg"> genie::MarleyInterface/DeExcitationOnly </param>
+     <param type="alg"     name="MarleyAlg">   genie::MarleyInterface/DeExcitationOnly </param>
+     <param type="string"  name="InitialSpin"> LevelDensity </param>
+     <param type="string"  name="SpinMapping"> INCL </param>
+     <param type="string"  name="SpinCeiling"> Levels </param>
   </param_set>
 
 </alg_conf>

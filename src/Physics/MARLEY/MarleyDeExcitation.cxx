@@ -16,10 +16,13 @@
 //____________________________________________________________________________
 
 // Standard library includes
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iomanip>
 #include <map>
 #include <memory>
+#include <random>
 #include <string>
 
 // ROOT includes
@@ -45,15 +48,22 @@
 #include "Physics/NuclearState/INCLNucleus.h"
 
 // HepMC3 includes
+#include "HepMC3/Attribute.h"
 #include "HepMC3/FourVector.h"
 #include "HepMC3/GenEvent.h"
 #include "HepMC3/GenParticle.h"
 #include "HepMC3/GenVertex.h"
 
 // MARLEY includes
+#include "marley/DecayScheme.hh"
 #include "marley/Error.hh"
+#include "marley/Generator.hh"
+#include "marley/Level.hh"
+#include "marley/LevelDensityModel.hh"
 #include "marley/MassTable.hh"
 #include "marley/NucleusDecayer.hh"
+#include "marley/Parity.hh"
+#include "marley/StructureDatabase.hh"
 #include "marley/hepmc3_utils.hh"
 #include "marley/marley_utils.hh"
 
@@ -107,6 +117,15 @@ void MarleyDeExcitation::ProcessEventRecord(GHepRecord* event) const
   const int A = ( n_remnants > 0 ) ? cascade.info.ARem[0] : 0;
   const int Z = ( n_remnants > 0 ) ? cascade.info.ZRem[0] : 0;
   const int S = ( n_remnants > 0 ) ? cascade.info.SRem[0] : 0;
+  // INCL++'s spin and E* of the remnant (EventInfo floats, in ħ and MeV)
+  RemnantSpin spin;
+  if ( n_remnants > 0 ) {
+    spin.J_rem = cascade.info.JRem[0];
+    spin.jx = cascade.info.jxRem[0];
+    spin.jy = cascade.info.jyRem[0];
+    spin.jz = cascade.info.jzRem[0];
+    spin.estar = cascade.info.EStarRem[0];
+  }
   incl_nucleus->clearCascadeResult();
 
   // remnantIndex < 0: the cascade itself broke the remnant up completely and
@@ -114,7 +133,7 @@ void MarleyDeExcitation::ProcessEventRecord(GHepRecord* event) const
   bool deexcited = true;
   if ( remnant_index >= 0 ) {
     deexcited = this->DeExciteRemnant( event, remnant_index, n_remnants,
-      A, Z, S );
+      A, Z, S, spin );
   }
 
   // As genie::NuclearDeExciter: the baryon-number check is not made for
@@ -131,7 +150,7 @@ void MarleyDeExcitation::ProcessEventRecord(GHepRecord* event) const
 }
 //___________________________________________________________________________
 bool MarleyDeExcitation::DeExciteRemnant(GHepRecord* event, int remnant_index,
-  int n_remnants, int A, int Z, int S) const
+  int n_remnants, int A, int Z, int S, const RemnantSpin& spin) const
 {
   GHepParticle* remnant = event->Particle( remnant_index );
   if ( !remnant || remnant->Status() != kIStPreDeExNuclearRemnant ) {
@@ -184,6 +203,7 @@ bool MarleyDeExcitation::DeExciteRemnant(GHepRecord* event, int remnant_index,
   if ( Ex <= 0. ) {
     LOG( "MarleyDeEx", pNOTICE ) << "Remnant " << rem_pdg << " at E* = " << Ex
       << " MeV from MARLEY's ground state: not de-excited, final state as it is";
+    this->RecordSpin( event, p4_rem, A, Z, 1, Ex, spin, -1, -1, -1, -1, 0 );
     this->AddToPdgLibrary( rem_pdg );
     event->AddParticle( rem_pdg, kIStStableFinalState, remnant_index,
       -1, -1, -1, p4_rem, x4_rem );
@@ -201,6 +221,43 @@ bool MarleyDeExcitation::DeExciteRemnant(GHepRecord* event, int remnant_index,
   production_vertex->set_status( marley_hepmc3::NUHEPMC_PRIMARY_VERTEX );
   production_vertex->add_particle_out( residue );
   marley_event.add_vertex( production_vertex );
+
+  // INCL++'s spin as 2J, and the two ceilings. Computed (and recorded) in
+  // every mode, so that a LevelDensity run also shows what INCL++ had. None
+  // of this draws random numbers.
+  const int twoJ_mapped = this->MapSpin( spin, A );
+  const int twoJ_levels = this->TwoJCeilingLevels( rem_pdg, Ex, twoJ_mapped );
+  const int twoJ_rigid = std::min( twoJ_mapped,
+    this->TwoJCeilingRigidSphere( A, Ex ) );
+
+  // InitialSpin = INCL: give MARLEY the starting spin-parity through the
+  // residue attributes "twoJ" and "parity", which replace the J^pi that
+  // NucleusDecayer samples from its level density (MARLEY ec196fc).
+  // LevelDensity: no attributes, MARLEY behaves exactly as before.
+  int twoJ_given = -1, parity_given = 0;
+  if ( fInitialSpin == "INCL" ) {
+    if ( fSpinCeiling == "Levels" ) twoJ_given = twoJ_levels;
+    else if ( fSpinCeiling == "RigidSphere" ) twoJ_given = twoJ_rigid;
+    else twoJ_given = twoJ_mapped;
+
+    // INCL++ has no parity: sample it from MARLEY's level density at
+    // (E*, J), with MARLEY's random generator so that GENIE's random sequence
+    // is the same in both modes. Its back-shifted Fermi gas gives 50/50.
+    marley::Generator* gen = fMARLEY->GetMarleyGenerator();
+    auto& ld = gen->get_structure_db().get_level_density_model( rem_pdg );
+    double w_plus = ld.level_density( Ex, twoJ_given, marley::Parity( true ) );
+    double w_minus = ld.level_density( Ex, twoJ_given, marley::Parity( false ) );
+    if ( !( w_plus + w_minus > 0. ) ) { w_plus = 1.; w_minus = 1.; }
+    std::discrete_distribution< int > parity_dist( { w_plus, w_minus } );
+    parity_given = ( gen->sample_from_distribution( parity_dist ) == 0 ) ? 1 : -1;
+
+    residue->add_attribute( "twoJ",
+      std::make_shared< HepMC3::IntAttribute >( twoJ_given ) );
+    residue->add_attribute( "parity",
+      std::make_shared< HepMC3::IntAttribute >( parity_given ) );
+  }
+  this->RecordSpin( event, p4_rem, A, Z, 0, Ex, spin, twoJ_mapped,
+    twoJ_levels, twoJ_rigid, twoJ_given, parity_given );
 
   try {
     marley::NucleusDecayer decayer;
@@ -297,6 +354,113 @@ bool MarleyDeExcitation::DeExciteRemnant(GHepRecord* event, int remnant_index,
   return true;
 }
 //___________________________________________________________________________
+int MarleyDeExcitation::MapSpin(const RemnantSpin& spin, int A) const
+{
+  const bool odd_A = ( A % 2 == 1 );
+  if ( fSpinMapping == "Quantum" ) {
+    // INCL++'s spin is a classical |L| (ħ); read it as sqrt(J(J+1)) and take
+    // the nearest J of the right class (integer for even A, half-integer for
+    // odd A). Lowers small spins: |L| = 2 -> J = 1.56 -> 3/2 or 2.
+    const double L = std::sqrt( spin.jx * spin.jx + spin.jy * spin.jy
+      + spin.jz * spin.jz );
+    const double J = -0.5 + std::sqrt( 0.25 + L * L );
+    if ( odd_A ) return 2 * static_cast< int >( std::floor( J ) ) + 1;
+    return 2 * static_cast< int >( std::floor( J + 0.5 ) );
+  }
+  // "INCL": INCL++'s own JRem, as ABLA gets it (G4INCLNucleus::fillEventInfo:
+  // nearest integer of |L| for even A, floor(|L|) + 1/2 for odd A)
+  int twoJ = static_cast< int >( std::lround( 2. * spin.J_rem ) );
+  // guard against a class mismatch (cannot happen with INCL++'s rule)
+  if ( ( twoJ % 2 == 1 ) != odd_A ) twoJ += 1;
+  return std::max( twoJ, odd_A ? 1 : 0 );
+}
+//___________________________________________________________________________
+int MarleyDeExcitation::TwoJCeilingLevels(int pdg, double Ex, int twoJ) const
+{
+  const int A = pdg::IonPdgCodeToA( pdg );
+  const int twoJ_min = ( A % 2 == 1 ) ? 1 : 0;
+  marley::StructureDatabase& sdb
+    = fMARLEY->GetMarleyGenerator()->get_structure_db();
+
+  // MARLEY's discrete levels (sorted by energy): the highest spin at or
+  // below Ex, and the top level, above which MARLEY uses its level density
+  // (as HauserFeshbachDecay does)
+  int twoJ_discrete = -1;
+  double E_c = 0.;
+  marley::DecayScheme* ds = sdb.get_decay_scheme( pdg );
+  if ( ds ) {
+    const auto& levels = ds->get_levels();
+    if ( !levels.empty() ) E_c = levels.back()->energy();
+    for ( const auto& level : levels ) {
+      if ( level->energy() > Ex ) break;
+      twoJ_discrete = std::max( twoJ_discrete, level->twoJ() );
+    }
+  }
+
+  marley::LevelDensityModel& ld = sdb.get_level_density_model( pdg );
+  for ( int tj = twoJ; tj > twoJ_min; tj -= 2 ) {
+    if ( tj <= twoJ_discrete ) return tj;
+    if ( Ex > E_c ) {
+      // expected number of levels of this J (both parities) between the top
+      // discrete level and Ex: trapezoidal rule on the level density
+      constexpr int n_steps = 100;
+      const double h = ( Ex - E_c ) / n_steps;
+      double n_levels = 0.;
+      for ( int k = 0; k <= n_steps; ++k ) {
+        const double weight = ( k == 0 || k == n_steps ) ? 0.5 : 1.;
+        n_levels += weight * ld.level_density( E_c + k * h, tj );
+      }
+      if ( n_levels * h >= 1. ) return tj;
+    }
+  }
+  return twoJ_min;
+}
+//___________________________________________________________________________
+int MarleyDeExcitation::TwoJCeilingRigidSphere(int A, double Ex) const
+{
+  // ABLA++ (G4Abla.cc, iinert without deformation): I = 0.4 m_u r0^2 A^(5/3)
+  // with r0 = 1.16 fm, E_rot = (ħc)^2 J^2 / 2I
+  constexpr double hbarc = 197.328; // MeV fm, ABLA's value
+  constexpr double m_u = 931.49;    // MeV
+  const double inertia = 0.4 * m_u * 1.16 * 1.16
+    * std::pow( static_cast< double >( A ), 5. / 3. );
+  const double J_max = std::sqrt( 2. * inertia * std::max( Ex, 0. ) ) / hbarc;
+  if ( A % 2 == 1 ) {
+    return std::max( 1, 2 * static_cast< int >( std::floor( J_max - 0.5 ) ) + 1 );
+  }
+  return 2 * static_cast< int >( std::floor( J_max ) );
+}
+//___________________________________________________________________________
+void MarleyDeExcitation::RecordSpin(const GHepRecord* event,
+  const TLorentzVector& p4_rem, int A, int Z, int status, double Ex,
+  const RemnantSpin& spin, int twoJ_mapped, int twoJ_levels, int twoJ_rigid,
+  int twoJ_given, int parity_given) const
+{
+  if ( fSpinRecordFile.empty() ) return;
+  if ( !fSpinRecord.is_open() ) {
+    fSpinRecord.open( fSpinRecordFile, std::ios::out | std::ios::trunc );
+    if ( !fSpinRecord ) {
+      LOG( "MarleyDeEx", pFATAL ) << "Cannot write " << fSpinRecordFile;
+      exit( 1 );
+    }
+    fSpinRecord << "# MarleyDeExcitation spin record. One line per remnant"
+      << " handed to MARLEY (status 0) or left at its ground state (1). Enu"
+      << " and the remnant 4-momentum (GeV, full precision) match the ghep"
+      << " entry with status kIStPreDeExNuclearRemnant; lines of events that"
+      << " GENIE generated again match nothing. InitialSpin=" << fInitialSpin
+      << " SpinMapping=" << fSpinMapping << " SpinCeiling=" << fSpinCeiling
+      << "\n# Enu px py pz E A Z status Ex_marley EStarRem JRem jx jy jz"
+      << " twoJ_mapped twoJ_levels twoJ_rigid twoJ_given parity_given\n";
+  }
+  fSpinRecord << std::setprecision( 17 ) << event->Probe()->E() << ' '
+    << p4_rem.Px() << ' ' << p4_rem.Py() << ' ' << p4_rem.Pz() << ' '
+    << p4_rem.E() << ' ' << A << ' ' << Z << ' ' << status << ' '
+    << std::setprecision( 8 ) << Ex << ' ' << spin.estar << ' ' << spin.J_rem
+    << ' ' << spin.jx << ' ' << spin.jy << ' ' << spin.jz << ' '
+    << twoJ_mapped << ' ' << twoJ_levels << ' ' << twoJ_rigid << ' '
+    << twoJ_given << ' ' << parity_given << '\n';
+}
+//___________________________________________________________________________
 void MarleyDeExcitation::AddToPdgLibrary(int pdg) const
 {
   PDGLibrary* pdg_library = PDGLibrary::Instance();
@@ -383,6 +547,27 @@ void MarleyDeExcitation::LoadConfig(void)
   }
   LOG( "MarleyDeEx", pNOTICE ) << "De-excitation of every INCL++ remnant with"
     << " MARLEY (no other de-excitation code)";
+
+  // Starting spin of the remnant (see the class description)
+  this->GetParamDef( "InitialSpin", fInitialSpin, std::string( "LevelDensity" ) );
+  this->GetParamDef( "SpinMapping", fSpinMapping, std::string( "INCL" ) );
+  this->GetParamDef( "SpinCeiling", fSpinCeiling, std::string( "Levels" ) );
+  this->GetParamDef( "SpinRecordFile", fSpinRecordFile, std::string( "" ) );
+  if ( ( fInitialSpin != "LevelDensity" && fInitialSpin != "INCL" )
+    || ( fSpinMapping != "INCL" && fSpinMapping != "Quantum" )
+    || ( fSpinCeiling != "Levels" && fSpinCeiling != "RigidSphere"
+      && fSpinCeiling != "None" ) )
+  {
+    LOG( "MarleyDeEx", pFATAL ) << "Unknown spin option: InitialSpin = "
+      << fInitialSpin << ", SpinMapping = " << fSpinMapping
+      << ", SpinCeiling = " << fSpinCeiling;
+    exit( 1 );
+  }
+  LOG( "MarleyDeEx", pNOTICE ) << "Starting spin: " << fInitialSpin
+    << ( fInitialSpin == "INCL" ? " (mapping " + fSpinMapping + ", ceiling "
+      + fSpinCeiling + ")" : std::string( " (MARLEY samples J^pi)" ) )
+    << ( fSpinRecordFile.empty() ? std::string( "" )
+      : ", spin record " + fSpinRecordFile );
 }
 //___________________________________________________________________________
 
